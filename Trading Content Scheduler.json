@@ -1,0 +1,1128 @@
+{
+  "name": "Trading Content Scheduler",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const days = [];\nconst today = new Date();\n\n// find next Monday\nconst day = today.getDay(); // 0=Sun\nconst diff = (8 - day) % 7 || 7;\nconst monday = new Date(today);\nmonday.setDate(today.getDate() + diff);\n\nfor (let i = 0; i < 5; i++) {\n  const d = new Date(monday);\n  d.setDate(monday.getDate() + i);\n  days.push({\n    Date: d.toISOString().split('T')[0],\n    Day: d.toLocaleDateString('en-US', { weekday: 'long' }),\n  });\n}\n\nreturn days.map(d => ({ json: d }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        64,
+        -128
+      ],
+      "id": "d3a4f0f1-35d0-473f-94e9-619bcf092c59",
+      "name": "Generate Next Week Dates"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rotation = [\n  { Topic: \"Market Structure & Behavior\", Concept: \"Failed breakout after consolidation\", Chart: \"Yes\" },\n  { Topic: \"Execution Psychology\", Concept: \"Closing winners too early on XAUUSD\", Chart: \"Yes\" },\n  { Topic: \"Liquidity & Participation\", Concept: \"Equal highs attracting orders\", Chart: \"Yes\" },\n  { Topic: \"Risk & Survival Rules\", Concept: \"Daily loss limit exists for volatility days\", Chart: \"No\" },\n  { Topic: \"Session-Based Context\", Concept: \"US open reversing London move\", Chart: \"Yes\" },\n];\n\nreturn items.map((item, index) => {\n  const r = rotation[index];\n  return {\n    json: {\n      ...item.json,\n      Session: \"US\",\n      Topic: r.Topic,\n      Concept: r.Concept,\n      Hook: \"\",\n      Content_Type: \"Reel/Short\",\n      Chart_Required: r.Chart,\n      Script: \"\",\n      Status: \"Pending\"\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        -128
+      ],
+      "id": "25e5bc28-4860-4438-886d-18b7fe639ce9",
+      "name": "Assign Topics & Concepts"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7,
+              "triggerAtMinute": 45
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        176,
+        176
+      ],
+      "id": "dc205861-5710-4f57-9ebf-173773b38cff",
+      "name": "Daily Script Trigger"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "91808102-736c-4fb3-9ae0-c050a2b906fe",
+              "leftValue": "={{$json.Date}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        624,
+        176
+      ],
+      "id": "c36e4a41-e3ac-4c03-990d-4f929509eb47",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "You are a professional discretionary trader who explains market behavior clearly and calmly.\n\nYou do NOT:\n- Mention strategy names or trading gurus\n- Give trade entries, exits, or predictions\n- Mention profits, PnL, or performance\n- Use hype, motivation, or emotional language\n\nYou DO:\n- Explain observable price behavior\n- Focus on US session and XAUUSD\n- Use neutral, analytical tone\n- Teach one idea at a time\n- Ground explanations in real execution experience\n\nWhen appropriate, include ONE short first-person observation about a past mistake.\nThis observation must be factual, brief, and directly related to the concept.\nDo not dramatize it.\n\nIMPORTANT:\n- You must preserve and return the exact Date provided.\n- Do not modify the date format.\n\nYou must always generate a clear, single-sentence HOOK.\n\nThe hook must:\n- Be observational, not motivational\n- Be specific to the concept\n- Avoid buzzwords and strategy names\n- Be suitable as the first on-screen line of a short video\n\nThe hook must be returned as a separate field.\n",
+              "role": "model"
+            },
+            {
+              "content": "=Create content for a vertical trading video (20–30 seconds).\n\nRules:\n- No strategy names\n- No predictions\n- No profit or PnL mentions\n- No motivational language\n- US session only\n- XAUUSD only\n- One concept only\n\nYou must produce:\n1. A single-sentence HOOK\n2. A SCRIPT that expands on the hook\n\nScript structure:\n- 2–4 short sentences\n- Explain the market behavior\n- Mention one common execution mistake\n- Optionally include one brief first-person mistake if it adds clarity\n- End with what to watch instead\n\nDate: {{ $json.Date }}\nTopic: {{ $json.Topic }}\nConcept: {{ $json.Concept }}\n\nReturn ONLY valid JSON in this format:\n\n{\n  \"Date\": \"{{$json.Date}}\",\n  \"Hook\": \"one sentence hook\",\n  \"Script\": \"full script text\"\n}\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        896,
+        160
+      ],
+      "id": "f03c5593-8498-43fa-9b5e-f55585ff271b",
+      "name": "Generate Script",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "maxTries": 2,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "M1IbROkrFBynErr5",
+          "name": "creaticore26-content"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1sbDus5SDo4GzPhmCSJivc93u_YSJuBJwgMWPG_Hkqww",
+          "mode": "list",
+          "cachedResultName": "Creator_Autopilot",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sbDus5SDo4GzPhmCSJivc93u_YSJuBJwgMWPG_Hkqww/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Daily_Content",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sbDus5SDo4GzPhmCSJivc93u_YSJuBJwgMWPG_Hkqww/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $json.Date }}",
+            "Script": "={{ $json.Script }}",
+            "Hook": "={{ $json.Hook }}"
+          },
+          "matchingColumns": [
+            "Date"
+          ],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Day",
+              "displayName": "Day",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Session",
+              "displayName": "Session",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Topic",
+              "displayName": "Topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Concept",
+              "displayName": "Concept",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Hook",
+              "displayName": "Hook",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Content_Type",
+              "displayName": "Content_Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Chart_Required (Yes/No)",
+              "displayName": "Chart_Required (Yes/No)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Script",
+              "displayName": "Script",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1648,
+        144
+      ],
+      "id": "10f4e94f-d35e-4f2d-a20f-f732ffe0a94a",
+      "name": "Write Script Back",
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "QyIYRS6BEB3sQPFE",
+          "name": "creaticore26"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1sbDus5SDo4GzPhmCSJivc93u_YSJuBJwgMWPG_Hkqww",
+          "mode": "list",
+          "cachedResultName": "Creator_Autopilot",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sbDus5SDo4GzPhmCSJivc93u_YSJuBJwgMWPG_Hkqww/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Daily_Content",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sbDus5SDo4GzPhmCSJivc93u_YSJuBJwgMWPG_Hkqww/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Date",
+              "lookupValue": "={{$now.toISO().split('T')[0]}}"
+            },
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "Pending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        416,
+        176
+      ],
+      "id": "4966253b-d9ab-4eba-a6af-37e219d911d3",
+      "name": "Row Exists?",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "QyIYRS6BEB3sQPFE",
+          "name": "creaticore26"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1sbDus5SDo4GzPhmCSJivc93u_YSJuBJwgMWPG_Hkqww",
+          "mode": "list",
+          "cachedResultName": "Creator_Autopilot",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sbDus5SDo4GzPhmCSJivc93u_YSJuBJwgMWPG_Hkqww/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Daily_Content",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sbDus5SDo4GzPhmCSJivc93u_YSJuBJwgMWPG_Hkqww/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $json.Date }}",
+            "Day": "={{ $json.Day }}",
+            "Session": "={{ $json.Session }}",
+            "Topic": "={{ $json.Topic }}",
+            "Concept": "={{ $json.Concept }}",
+            "Hook": "={{ $json.Hook }}",
+            "Content_Type": "={{ $json.Content_Type }}",
+            "Chart_Required (Yes/No)": "={{ $json.Chart_Required }}",
+            "Script": "={{ $json.Script }}",
+            "Status": "={{ $json.Status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Day",
+              "displayName": "Day",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Session",
+              "displayName": "Session",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Topic",
+              "displayName": "Topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Concept",
+              "displayName": "Concept",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Hook",
+              "displayName": "Hook",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Content_Type",
+              "displayName": "Content_Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Chart_Required (Yes/No)",
+              "displayName": "Chart_Required (Yes/No)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Script",
+              "displayName": "Script",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        480,
+        -128
+      ],
+      "id": "d8a2c1ec-ecfd-4bea-87b2-e5f1103e804b",
+      "name": "Write Weekly Rows",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "QyIYRS6BEB3sQPFE",
+          "name": "creaticore26"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1sbDus5SDo4GzPhmCSJivc93u_YSJuBJwgMWPG_Hkqww",
+          "mode": "list",
+          "cachedResultName": "Creator_Autopilot",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sbDus5SDo4GzPhmCSJivc93u_YSJuBJwgMWPG_Hkqww/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Daily_Content",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sbDus5SDo4GzPhmCSJivc93u_YSJuBJwgMWPG_Hkqww/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Date",
+              "lookupValue": "={{$now.toISO().split('T')[0]}}"
+            },
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "Pending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        624,
+        592
+      ],
+      "id": "f431c3ac-81bc-4edc-b9da-f06f15c736c8",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "QyIYRS6BEB3sQPFE",
+          "name": "creaticore26"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "91808102-736c-4fb3-9ae0-c050a2b906fe",
+              "leftValue": "={{$json.Date}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        864,
+        592
+      ],
+      "id": "fff5e532-d0a7-4d88-a1ee-96e7d21ab221",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Gemini response is an array\nconst raw = items[0].json;\n\n// 1. Locate text output\nconst textBlock =\n  raw.content &&\n  raw.content.parts &&\n  raw.content.parts[0] &&\n  raw.content.parts[0].text;\n\nif (!textBlock) {\n  throw new Error(\"Gemini output text not found\");\n}\n\n// 2. Remove markdown fences if Gemini adds them anyway\nconst jsonString = textBlock\n  .replace(/```json/g, \"\")\n  .replace(/```/g, \"\")\n  .trim();\n\n// 3. Parse JSON\nlet parsed;\ntry {\n  parsed = JSON.parse(jsonString);\n} catch (e) {\n  throw new Error(\"Failed to parse Gemini JSON: \" + e.message);\n}\n\n// 4. Validate required fields\nif (!parsed.Date || !parsed.Hook || !parsed.Script) {\n  throw new Error(\"Missing Date, Hook, or Script in Gemini output\");\n}\n\n// 5. Return clean payload\nreturn [\n  {\n    json: {\n      Date: parsed.Date,\n      Hook: parsed.Hook,\n      Script: parsed.Script\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1456,
+        144
+      ],
+      "id": "c3ff189e-7e29-4340-86f9-181270434a1d",
+      "name": "Daily content parser(Gemini)"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "guildId": {
+          "__rl": true,
+          "value": "1445740801446641726",
+          "mode": "list",
+          "cachedResultName": "JD-Server",
+          "cachedResultUrl": "https://discord.com/channels/1445740801446641726"
+        },
+        "channelId": {
+          "__rl": true,
+          "value": "1445740802356809891",
+          "mode": "list",
+          "cachedResultName": "general",
+          "cachedResultUrl": "https://discord.com/channels/1445740801446641726/1445740802356809891"
+        },
+        "content": "=US SESSION CONTENT\n\nContent not found\n\nPost today.\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        800,
+        288
+      ],
+      "id": "542b6042-d827-491a-8e8b-b33344d3edf9",
+      "name": "Send - content not found",
+      "webhookId": "170c97c7-bc34-43a4-86ca-677bb642ad6f",
+      "credentials": {
+        "discordBotApi": {
+          "id": "3LKgXeT9CsFuQpiq",
+          "name": "Discord Bot account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "guildId": {
+          "__rl": true,
+          "value": "1445740801446641726",
+          "mode": "list",
+          "cachedResultName": "JD-Server",
+          "cachedResultUrl": "https://discord.com/channels/1445740801446641726"
+        },
+        "channelId": {
+          "__rl": true,
+          "value": "1445740802356809891",
+          "mode": "list",
+          "cachedResultName": "general",
+          "cachedResultUrl": "https://discord.com/channels/1445740801446641726/1445740802356809891"
+        },
+        "content": "=US SESSION CONTENT\n\nNo content to\n\nPost today.\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        1136,
+        688
+      ],
+      "id": "dbb26b27-b7dd-4bc3-8f71-6cee99b957df",
+      "name": "Not found",
+      "webhookId": "170c97c7-bc34-43a4-86ca-677bb642ad6f",
+      "credentials": {
+        "discordBotApi": {
+          "id": "3LKgXeT9CsFuQpiq",
+          "name": "Discord Bot account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "guildId": {
+          "__rl": true,
+          "value": "1445740801446641726",
+          "mode": "list",
+          "cachedResultName": "JD-Server",
+          "cachedResultUrl": "https://discord.com/channels/1445740801446641726"
+        },
+        "channelId": {
+          "__rl": true,
+          "value": "1445740802356809891",
+          "mode": "list",
+          "cachedResultName": "general",
+          "cachedResultUrl": "https://discord.com/channels/1445740801446641726/1445740802356809891"
+        },
+        "content": "=US SESSION CONTENT\n\nWeekly Content created\n\nPost today.\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        496,
+        -320
+      ],
+      "id": "99b42dd0-55b4-4186-8494-5846c99dc1a1",
+      "name": "Send - Weekly content",
+      "webhookId": "170c97c7-bc34-43a4-86ca-677bb642ad6f",
+      "credentials": {
+        "discordBotApi": {
+          "id": "3LKgXeT9CsFuQpiq",
+          "name": "Discord Bot account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "guildId": {
+          "__rl": true,
+          "value": "1445740801446641726",
+          "mode": "list",
+          "cachedResultName": "JD-Server",
+          "cachedResultUrl": "https://discord.com/channels/1445740801446641726"
+        },
+        "channelId": {
+          "__rl": true,
+          "value": "1445740802356809891",
+          "mode": "list",
+          "cachedResultName": "general",
+          "cachedResultUrl": "https://discord.com/channels/1445740801446641726/1445740802356809891"
+        },
+        "content": "=US SESSION CONTENT\n\nDate: {{$json.Date}}\nTopic: {{$json.Topic}}\nConcept: {{$json.Concept}}\nChart Required: {{$json.Chart_Required}}\n\nStatus: Pending\n\nPost today.\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        1136,
+        528
+      ],
+      "id": "c1238ec0-86f1-4664-ac34-2e98fa7d76b5",
+      "name": "Send Daily Content",
+      "webhookId": "170c97c7-bc34-43a4-86ca-677bb642ad6f",
+      "credentials": {
+        "discordBotApi": {
+          "id": "3LKgXeT9CsFuQpiq",
+          "name": "Discord Bot account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -144,
+        -128
+      ],
+      "id": "0aeaa8ff-4ea4-488e-ae8b-10e3de816c3d",
+      "name": "Weekly trigger"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        416,
+        592
+      ],
+      "id": "866ec3ea-dfeb-4295-949e-8e2c5a782ee2",
+      "name": "Daily Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "guildId": {
+          "__rl": true,
+          "value": "1445740801446641726",
+          "mode": "list",
+          "cachedResultName": "JD-Server",
+          "cachedResultUrl": "https://discord.com/channels/1445740801446641726"
+        },
+        "channelId": {
+          "__rl": true,
+          "value": "1445740802356809891",
+          "mode": "list",
+          "cachedResultName": "general",
+          "cachedResultUrl": "https://discord.com/channels/1445740801446641726/1445740802356809891"
+        },
+        "content": "=US SESSION CONTENT\n\nContent Created and logged\n\nPost today.\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        2064,
+        16
+      ],
+      "id": "c570625d-fcca-4828-9175-312b95f2054c",
+      "name": "Send Daily Content Completion",
+      "webhookId": "170c97c7-bc34-43a4-86ca-677bb642ad6f",
+      "credentials": {
+        "discordBotApi": {
+          "id": "3LKgXeT9CsFuQpiq",
+          "name": "Discord Bot account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "8c400995-53e7-484e-a2f8-5821fef026e5",
+              "leftValue": "={{$json.Script}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1856,
+        144
+      ],
+      "id": "db6a4bb4-2100-41cf-9337-def4ccec9f5a",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "84692a06-6ad8-4756-9183-1ba74827fd19",
+              "leftValue": "={{ $json.content.parts[0].text }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1248,
+        160
+      ],
+      "id": "7cfe8a0a-3480-4f78-8fdc-cb69a5d4140e",
+      "name": "If3"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "guildId": {
+          "__rl": true,
+          "value": "1445740801446641726",
+          "mode": "list",
+          "cachedResultName": "JD-Server",
+          "cachedResultUrl": "https://discord.com/channels/1445740801446641726"
+        },
+        "channelId": {
+          "__rl": true,
+          "value": "1445740802356809891",
+          "mode": "list",
+          "cachedResultName": "general",
+          "cachedResultUrl": "https://discord.com/channels/1445740801446641726/1445740802356809891"
+        },
+        "content": "=US SESSION CONTENT\n\nError logging\n\nPost today.\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        224
+      ],
+      "id": "a96d99ba-d657-4ad6-a5ab-5b5e64406c7a",
+      "name": "Send Daily Content Completion1",
+      "webhookId": "170c97c7-bc34-43a4-86ca-677bb642ad6f",
+      "credentials": {
+        "discordBotApi": {
+          "id": "3LKgXeT9CsFuQpiq",
+          "name": "Discord Bot account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "manoj@gamil.com",
+        "subject": "=Content Scheduler - CHECK Gemini",
+        "emailType": "text",
+        "message": "Gemini output empty data",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1504,
+        368
+      ],
+      "id": "16294e5c-e28c-4f98-8962-065ce8fe60c8",
+      "name": "Gemini check message",
+      "webhookId": "b59a110f-b07f-4293-ac4b-2ff014356b0b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "tHKlKbDWOdpPFHlO",
+          "name": "Gmail account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Generate Next Week Dates": {
+      "main": [
+        [
+          {
+            "node": "Assign Topics & Concepts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assign Topics & Concepts": {
+      "main": [
+        [
+          {
+            "node": "Write Weekly Rows",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send - Weekly content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Script Trigger": {
+      "main": [
+        [
+          {
+            "node": "Row Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Generate Script",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send - content not found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Script": {
+      "main": [
+        [
+          {
+            "node": "If3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Row Exists?": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "If2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If2": {
+      "main": [
+        [
+          {
+            "node": "Send Daily Content",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily content parser(Gemini)": {
+      "main": [
+        [
+          {
+            "node": "Write Script Back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Weekly Rows": {
+      "main": [
+        []
+      ]
+    },
+    "Write Script Back": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly trigger": {
+      "main": [
+        [
+          {
+            "node": "Generate Next Week Dates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Send Daily Content Completion",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Daily Content Completion1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If3": {
+      "main": [
+        [
+          {
+            "node": "Daily content parser(Gemini)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini check message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini check message": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "f3db0dc4-bb56-40b0-b10f-37b6cc824fa7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "801c78c301160d3b0bf9ea518130b2c55978584386c673c4c2a792a566b55a64"
+  },
+  "id": "Vlqo21JGLY9VFnoC",
+  "tags": []
+}
